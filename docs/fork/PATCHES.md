@@ -10,6 +10,8 @@ Source of truth for the patches in this fork.
   `v<upstream version>-dlux.<N>`, for example `v9.2.0-dlux.1`. `<N>` starts at 1 for each
   upstream version.
 - Check command for every branch: `npm run lint && npm run check-types && npm test && npm run build`.
+- `pr-screenshots`: fork-only orphan branch with the images that the upstream PR bodies link to.
+  Keep it while those PRs are open.
 
 ## Release order
 
@@ -25,7 +27,8 @@ Source of truth for the patches in this fork.
   every tab of a window, close the window (default), or keep one tab, go to a URL or
   `about:blank`, and lock it.
 - Fork PR: [#3](https://github.com/dluxhu/tabwrangler/pull/3)
-- Upstream state: not offered
+- Upstream state: offered, PR [tabwrangler#641](https://github.com/tabwrangler/tabwrangler/pull/641)
+  (branch `last-tab-behavior` on upstream `main`)
 - Files: `app/_locales/en/messages.json`, `app/js/OptionsTab/LastTabOption.tsx`,
   `app/js/OptionsTab/LastTabOption.test.tsx`, `app/js/OptionsTab/OptionsTab.tsx`,
   `app/js/actions/importExportActions.test.ts`, `app/js/settings.ts`, `app/js/tabUtil.ts`,
@@ -40,7 +43,8 @@ Source of truth for the patches in this fork.
   tabs in windows of type `app` (installed web apps). `app/js/appWindows.ts` tracks the open
   app windows.
 - Fork PR: [#4](https://github.com/dluxhu/tabwrangler/pull/4)
-- Upstream state: not offered
+- Upstream state: offered, PR [tabwrangler#642](https://github.com/tabwrangler/tabwrangler/pull/642)
+  (branch `app-window-rule` on upstream `main`)
 - Files: `app/_locales/en/messages.json`, `app/background.ts`, `app/js/App.tsx`,
   `app/js/LockTab/OpenTabRow.tsx`, `app/js/OptionsTab/TabRules.tsx`,
   `app/js/OptionsTab/TabRules.test.tsx`, `app/js/appWindows.ts`, `app/js/appWindows.test.ts`,
