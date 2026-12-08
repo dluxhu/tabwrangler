@@ -43,8 +43,9 @@ Source of truth for the patches in this fork.
   tabs in windows of type `app` (installed web apps). `app/js/appWindows.ts` tracks the open
   app windows.
 - Fork PR: [#4](https://github.com/dluxhu/tabwrangler/pull/4)
-- Upstream state: offered, PR [tabwrangler#642](https://github.com/tabwrangler/tabwrangler/pull/642)
-  (branch `app-window-rule` on upstream `main`)
+- Upstream state: merged upstream in
+  [tabwrangler/tabwrangler#642](https://github.com/tabwrangler/tabwrangler/pull/642)
+  (6cf21cc, 2026-12-07); waiting for a stable release
 - Files: `app/_locales/en/messages.json`, `app/background.ts`, `app/js/App.tsx`,
   `app/js/LockTab/OpenTabRow.tsx`, `app/js/OptionsTab/TabRules.tsx`,
   `app/js/OptionsTab/TabRules.test.tsx`, `app/js/appWindows.ts`, `app/js/appWindows.test.ts`,
