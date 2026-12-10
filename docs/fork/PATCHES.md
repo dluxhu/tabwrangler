@@ -23,16 +23,19 @@ Source of truth for the patches in this fork.
 
 - Base: `upstream-stable`
 - Kind: upstream candidate
-- What it does: new sync settings `lastTabBehavior` and `lastTabUrl`. When a wrangle removes
-  every tab of a window, close the window (default), or keep one tab, go to a URL or
-  `about:blank`, and lock it.
+- What it does: new sync setting `lastTabBehavior` (`closeWindow`, the default, or `newTab`),
+  one switch under "Auto-close". When on and a wrangle would remove every tab of a normal
+  window, open the browser's New Tab page in that window (`tabs.create({ windowId })`, no URL),
+  then close the tabs as usual. Undo restores the closed tab. Popup and app windows close as
+  before. A New Tab page that is the only tab of its window is not wrangled. Removals in this
+  path are awaited and queued.
 - Fork PR: [#3](https://github.com/dluxhu/tabwrangler/pull/3)
 - Upstream state: offered, PR [tabwrangler#641](https://github.com/tabwrangler/tabwrangler/pull/641)
   (branch `last-tab-behavior` on upstream `main`)
 - Files: `app/_locales/en/messages.json`, `app/js/OptionsTab/LastTabOption.tsx`,
   `app/js/OptionsTab/LastTabOption.test.tsx`, `app/js/OptionsTab/OptionsTab.tsx`,
-  `app/js/actions/importExportActions.test.ts`, `app/js/settings.ts`, `app/js/tabUtil.ts`,
-  `app/js/tabUtil.test.ts`
+  `app/js/WrangleNowButton.tsx`, `app/js/actions/importExportActions.test.ts`,
+  `app/js/commands.ts`, `app/js/settings.ts`, `app/js/tabUtil.ts`, `app/js/tabUtil.test.ts`
 - Check: the check command above
 
 ## dlux/app-window-rule
