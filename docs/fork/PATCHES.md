@@ -30,8 +30,9 @@ Source of truth for the patches in this fork.
   before. A New Tab page that is the only tab of its window is not wrangled. Removals in this
   path are awaited and queued.
 - Fork PR: [#3](https://github.com/dluxhu/tabwrangler/pull/3)
-- Upstream state: offered, PR [tabwrangler#641](https://github.com/tabwrangler/tabwrangler/pull/641)
-  (branch `last-tab-behavior` on upstream `main`)
+- Upstream state: merged upstream in
+  [tabwrangler/tabwrangler#641](https://github.com/tabwrangler/tabwrangler/pull/641)
+  (2b23656, 2026-12-19); waiting for a stable release
 - Files: `app/_locales/en/messages.json`, `app/js/OptionsTab/LastTabOption.tsx`,
   `app/js/OptionsTab/LastTabOption.test.tsx`, `app/js/OptionsTab/OptionsTab.tsx`,
   `app/js/WrangleNowButton.tsx`, `app/js/actions/importExportActions.test.ts`,
