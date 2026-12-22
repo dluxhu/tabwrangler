@@ -9,7 +9,7 @@ npm run check-types   # TypeScript type checking (use this, not npx tsc)
 npm run lint          # Lint
 npm run lint -- --fix # Lint and auto-fix all auto-fixable errors
 npm test              # Run tests
-npm test -- --testPathPattern=tabUtil  # Run a single test file by pattern
+npm test -- tabUtil   # Run a single test file by pattern
 ```
 
 ## Architecture
@@ -26,23 +26,25 @@ and `dist/firefox/` (Manifest v3 background scripts array). `webpack.config.js` 
 
 ### Communication between background and UI
 
-There is no message-passing protocol between background and UI (beyond a single `"reload"` command).
-All coordination goes through storage events:
+The UI sends messages (`app/js/messages.ts`) only for work that must run in the background:
+`"reload"`, `unwrangleTabs`, and `wrangleNow`. All other coordination goes through storage events:
 
 - Background writes → storage → UI React Query hooks invalidate → re-render
 - UI mutates settings/locks → storage → background `onChanged` listener reacts
 
 ### Storage layout
 
-| Area    | Key                    | Contents                                                                 |
-| ------- | ---------------------- | ------------------------------------------------------------------------ |
-| `sync`  | `persist:settings`     | All user settings (pause state, thresholds, Tab Rules, locked IDs, …)    |
-| `local` | `persist:localStorage` | Saved/closed tabs, statistics, install date                              |
-| `local` | `tabTimes`             | `{ [tabId]: lastAccessedTimestamp }` — written frequently, kept separate |
-| `local` | `pausedAt`             | Timestamp when paused; absent when running                               |
-| `local` | `idleAt`               | Timestamp when browser went idle (`pauseWhenIdle`); absent when active   |
-| `local` | `browserStartedAt`     | Timestamp of last browser start; saved `groupId`s older than it are stale |
-| `local` | `clockCheckedAt`       | `tabTimes` exclude time outside `activeHours` up to this timestamp        |
+| Area      | Key                    | Contents                                                                                                                                           |
+| --------- | ---------------------- | --------------------------------------------------------------------------------------------                                                       |
+| `sync`    | `persist:settings`     | All user settings (pause state, thresholds, Tab Rules, locked IDs, …)                                                                              |
+| `local`   | `persist:localStorage` | Saved/closed tabs, statistics, install date                                                                                                        |
+| `local`   | `tabTimes`             | `{ [tabId]: lastAccessedTimestamp }` — written frequently, kept separate                                                                           |
+| `local`   | `pausedAt`             | Timestamp when paused; absent when running                                                                                                         |
+| `local`   | `idleAt`               | Timestamp when timers stopped for an idle computer (`pauseWhenIdle`) or a browser in the background (`pauseWhenInBackground`); absent when running |
+| `local`   | `browserStartedAt`     | Timestamp of last browser start; saved `groupId`s older than it are stale                                                                          |
+| `local`   | `clockCheckedAt`       | `tabTimes` exclude time outside `activeHours` up to this timestamp                                                                                 |
+| `session` | `openedNewTabIds`      | IDs of New Tab pages opened to keep windows open (`lastTabBehavior`)                                                                               |
+| `session` | `startupCompletedAt`   | Timestamp startup last finished; absent means a browser launch, not a service worker restart                                                       |
 
 `app/js/storage.ts` wraps all storage access. Every mutating function acquires `ASYNC_LOCK`
 (5s max) to prevent race conditions. React Query hooks (`useStorageSyncPersistQuery`,

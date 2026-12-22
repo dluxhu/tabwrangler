@@ -20,6 +20,7 @@ export type LockTabSortOrderOption =
   | "reverseChrono"
   | "reverseTabOrder"
   | "tabOrder";
+export type LastTabBehaviorOption = "closeWindow" | "newTab";
 export type MinTabsStrategyOption = "allWindows" | "givenWindow";
 export type SettingsSchemaWrangleOption = "exactURLMatch" | "hostnameAndTitleMatch" | "withDupes";
 
@@ -30,6 +31,7 @@ export interface SettingsSchema {
   debounceOnActivated: boolean;
   filterAudio: boolean;
   filterGroupedTabs: boolean;
+  lastTabBehavior: LastTabBehaviorOption;
   lockedIds: number[];
   lockedWindowIds: number[];
   lockTabSortOrder: LockTabSortOrderOption | null;
@@ -38,6 +40,7 @@ export interface SettingsSchema {
   minTabsStrategy: MinTabsStrategyOption;
   minutesInactive: number;
   pauseWhenIdle: boolean;
+  pauseWhenInBackground: boolean;
   purgeClosedTabs: boolean;
   secondsInactive: number;
   showBadgeCount: boolean;
@@ -68,6 +71,11 @@ export const SETTINGS_DEFAULTS: SettingsSchema = {
   // Superseded by `tabRules`; read only to migrate.
   filterGroupedTabs: false,
 
+  // What Tab Wrangler does when it would close all tabs of a window:
+  // * "closeWindow" (default) - close them all, and the window closes
+  // * "newTab" - keep one tab and go to the New Tab page in it
+  lastTabBehavior: "closeWindow",
+
   // An array of tabids which have been explicitly locked by the user.
   lockedIds: defaultLockedIds,
 
@@ -91,8 +99,12 @@ export const SETTINGS_DEFAULTS: SettingsSchema = {
   // Superseded by `tabRules`; read only to migrate.
   minutesInactive: 60,
 
-  // Stop tab timers from counting down while the browser is idle. Requires the "idle" permission.
+  // Stop tab timers from counting down while the computer is idle or locked. Requires the "idle"
+  // permission.
   pauseWhenIdle: false,
+
+  // Stop tab timers from counting down while another application is in front of the browser.
+  pauseWhenInBackground: false,
 
   // Save closed tabs in between browser sessions.
   purgeClosedTabs: false,
@@ -156,6 +168,10 @@ const LOCK_TAB_SORT_ORDERS: readonly unknown[] = [
   "reverseTabOrder",
   "tabOrder",
 ] satisfies LockTabSortOrderOption[];
+const LAST_TAB_BEHAVIORS: readonly unknown[] = [
+  "closeWindow",
+  "newTab",
+] satisfies LastTabBehaviorOption[];
 const MIN_TABS_STRATEGIES: readonly unknown[] = [
   "allWindows",
   "givenWindow",
@@ -193,6 +209,7 @@ const PORTABLE_SETTING_CHECKS: {
   debounceOnActivated: isBoolean,
   filterAudio: null,
   filterGroupedTabs: null,
+  lastTabBehavior: (value) => LAST_TAB_BEHAVIORS.includes(value),
   lockedIds: null,
   lockedWindowIds: null,
   lockTabSortOrder: (value) => value === null || LOCK_TAB_SORT_ORDERS.includes(value),
@@ -201,6 +218,7 @@ const PORTABLE_SETTING_CHECKS: {
   minTabsStrategy: (value) => MIN_TABS_STRATEGIES.includes(value),
   minutesInactive: null,
   pauseWhenIdle: isBoolean,
+  pauseWhenInBackground: isBoolean,
   purgeClosedTabs: isBoolean,
   secondsInactive: null,
   showBadgeCount: isBoolean,

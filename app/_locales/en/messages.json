@@ -165,7 +165,7 @@
   },
   "extension_wrangleNow_title": {
     "description": "Tooltip for the 'Wrangle Now' button when there are tabs it would close",
-    "message": "Close the $count$ oldest stale tabs.",
+    "message": "Close the $count$ oldest tabs.",
     "placeholders": {
       "count": {
         "content": "$1",
@@ -414,9 +414,17 @@
     "description": "Label for checkbox to create a 'Tab Wrangler' context menu item",
     "message": "Create a \"Tab Wrangler\" context menu item"
   },
-  "options_option_debounceOnActivated_label": {
-    "description": "Label for checkbox to reset a tab's timer only after it's active for 1 second",
-    "message": "Reset a tab's timer only after it is active for 1 second"
+  "options_option_lastTabBehavior_label": {
+    "description": "Label preceding the menu that sets what happens when Tab Wrangler closes the last tab of a window",
+    "message": "When the last tab in a window is auto-closed:"
+  },
+  "options_option_lastTabBehavior_option_closeWindow": {
+    "description": "Label for option to let a window close when Tab Wrangler closes its last tab",
+    "message": "close the window"
+  },
+  "options_option_lastTabBehavior_option_newTab": {
+    "description": "Label for option to open the browser's New Tab page in a window when Tab Wrangler closes its last tab, so the window stays open",
+    "message": "keep the window open with a New Tab page"
   },
   "options_option_minTabs_label": {
     "description": "Label preceding the minimum number of tabs. Stale tabs are tabs whose timer has run out, making them eligible to be auto-closed",
@@ -438,9 +446,29 @@
     "description": "Input title for minimum number of tabs",
     "message": "Must be a number greater than or equal to 0"
   },
-  "options_option_pauseWhenIdle_label": {
-    "description": "Label for checkbox to stop tab timers from counting down while the browser reports it is idle (no keyboard or mouse input for 1 minute, or the screen is locked)",
-    "message": "Pause tab timers while the browser is idle"
+  "options_option_pauseWhen_browserIdle": {
+    "description": "Choice for when tab timers stop counting down by themselves: while the computer is idle, and also while the browser is open but not in use because another application is in front of it",
+    "message": "When browser is idle"
+  },
+  "options_option_pauseWhen_browserIdle_help": {
+    "description": "Shown below the 'When browser is idle' choice",
+    "message": "Timers will pause often — shortly after you stop interacting with this browser."
+  },
+  "options_option_pauseWhen_computerIdle": {
+    "description": "Choice for when tab timers stop counting down by themselves: while the computer is idle (no keyboard or mouse input in any application for 1 minute, or the screen is locked)",
+    "message": "When computer is idle"
+  },
+  "options_option_pauseWhen_computerIdle_help": {
+    "description": "Shown below the 'When computer is idle' choice",
+    "message": "Timers will pause occasionally — shortly after you stop interacting with this computer."
+  },
+  "options_option_pauseWhen_label": {
+    "description": "Label preceding a button group for choosing when tab timers stop counting down by themselves. The choices are 'Off', 'When computer is idle' and 'When browser is idle'",
+    "message": "Auto-pause tab timers"
+  },
+  "options_option_pauseWhen_off": {
+    "description": "Choice for when tab timers stop counting down by themselves: never",
+    "message": "Never"
   },
   "options_option_rememberTabs_label": {
     "description": "Label preceeding input for number of tabs to remember",
@@ -465,6 +493,18 @@
   "options_option_rememberTabs_validNumber": {
     "description": "Validation error when input is empty",
     "message": "Enter a valid number."
+  },
+  "options_option_resetTimer_afterOneSecond": {
+    "description": "Choice for when a tab's timer resets after the tab becomes active: once it has been active for 1 second",
+    "message": "After 1 second"
+  },
+  "options_option_resetTimer_immediately": {
+    "description": "Choice for when a tab's timer resets after the tab becomes active: right away",
+    "message": "Immediately"
+  },
+  "options_option_resetTimer_label": {
+    "description": "Label preceding a button group for choosing when a tab's timer resets after the tab becomes active. The choices are 'Immediately' and 'After 1 second'",
+    "message": "After a tab becomes active, reset its timer:"
   },
   "options_option_saveSortOrder": {
     "description": "Label for toggling saving sort order in Corral and Lock Tabs",
@@ -637,6 +677,10 @@
   "tabLock_lockedReason_pinned": {
     "description": "Label for a tab that is locked because it's pinned",
     "message": "Pinned"
+  },
+  "tabLock_lockedReason_appWindow": {
+    "description": "Tooltip for a tab that is locked by a Tab Rule because it is in an app window, like an installed web app (PWA) that opens in its own window",
+    "message": "Tabs in app windows will not be closed"
   },
   "tabLock_lockedReason_audible": {
     "description": "Label for a tab that is locked because it's audible",
@@ -1012,6 +1056,10 @@
     "description": "Accessible label for the menu choosing what a tab rule checks, like whether the URL includes some text",
     "message": "Condition"
   },
+  "options_tabRules_condition_appWindow": {
+    "description": "Tab rule condition matching tabs in an app window, like an installed web app (PWA) that opens in its own window. The tab is the implied subject, as in \"If in an app window, then lock tab\"",
+    "message": "In an app window"
+  },
   "options_tabRules_condition_audible": {
     "description": "Tab rule condition matching tabs that are currently playing audio. The tab is the implied subject, as in \"If playing audio, then lock tab\"",
     "message": "Playing audio"
@@ -1149,5 +1197,31 @@
   "tabLock_lockedReason_else": {
     "description": "Tooltip for a tab that is locked because it matches no other Tab Rule and the final \"Else\" rule locks tabs",
     "message": "Matches 'ELSE' rule"
+  },
+  "options_tabRules_countOne": {
+    "description": "Number of current tabs handled by this rule, singular.",
+    "message": "$COUNT$ tab",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "options_tabRules_countMany": {
+    "description": "Number of current tabs handled by this rule, including zero.",
+    "message": "$COUNT$ tabs",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "options_tabRules_countDescription": {
+    "description": "Tooltip explaining saved rule tab counts.",
+    "message": "Current number of tabs that match this rule."
+  },
+  "options_tabRules_countPreview": {
+    "description": "Tooltip explaining the live count while editing a rule.",
+    "message": "Number of tabs that would match this rule."
   }
 }

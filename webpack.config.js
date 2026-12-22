@@ -35,7 +35,16 @@ const COMMON_CONFIG = {
       },
       {
         test: /\.s?css$/,
-        use: [MiniCssExtractPlugin.loader, "css-loader", "sass-loader"],
+        use: [
+          MiniCssExtractPlugin.loader,
+          "css-loader",
+          {
+            loader: "sass-loader",
+            // Extracted styles are concatenated. A BOM in the middle of the bundle
+            // corrupts the following selector when CSS is minified (including .fas).
+            options: { sassOptions: { charset: false } },
+          },
+        ],
       },
       {
         test: /\.woff2?$/i,
@@ -107,6 +116,8 @@ module.exports = [
         EXTENSION_URL: JSON.stringify(
           "https://chrome.google.com/webstore/detail/egnjhciaieeiiohknchakcodbpgjnchh/",
         ),
+        // Only Chromium opens installed web apps in "app" windows.
+        HAS_APP_WINDOWS: JSON.stringify(true),
         HAS_FAVICON_API: JSON.stringify(true),
         // See https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/menus/ContextType#browser_compatibility
         HAS_MENU_CONTEXT_TYPE_TAB: JSON.stringify(false),
@@ -137,6 +148,7 @@ module.exports = [
         EXTENSION_URL: JSON.stringify(
           "https://addons.mozilla.org/en-US/firefox/addon/tabwrangler/",
         ),
+        HAS_APP_WINDOWS: JSON.stringify(false),
         HAS_FAVICON_API: JSON.stringify(false),
         // See https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/menus/ContextType#browser_compatibility
         HAS_MENU_CONTEXT_TYPE_TAB: JSON.stringify(true),

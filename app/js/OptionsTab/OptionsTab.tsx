@@ -8,11 +8,13 @@ import settings, { type SettingsSchema } from "../settings";
 import { useRef, useState } from "react";
 import ActiveHours from "./ActiveHours";
 import Button from "react-bootstrap/Button";
-import ButtonGroup from "react-bootstrap/ButtonGroup";
 import ExportConfirm from "./ExportConfirm";
 import FileSaver from "file-saver";
-import { IDLE_PERMISSIONS } from "../constants";
 import ImportConfirm from "./ImportConfirm";
+import LastTabOption from "./LastTabOption";
+import PauseWhenOption from "./PauseWhenOption";
+import ResetTimerOption from "./ResetTimerOption";
+import SegmentedControl from "./SegmentedControl";
 import TabRules from "./TabRules";
 import TabWrangleOption from "./TabWrangleOption";
 import Toast from "react-bootstrap/Toast";
@@ -21,7 +23,6 @@ import cx from "classnames";
 import { exportFileName } from "../actions/importExportActions";
 import { mutateStorageSyncPersist } from "../storage";
 import { useDebounceCallback } from "@react-hook/debounce";
-import useIdlePermissionQuery from "../api/useIdlePermissionQuery";
 import { useMutation } from "@tanstack/react-query";
 import useSetting from "../useSetting";
 import { useStorageLocalPersistQuery } from "../storage";
@@ -194,45 +195,32 @@ export default function OptionsTab() {
     <>
       <div className="tab-pane active" key={formsKey}>
         <form>
-          <label className="form-label">
+          <div className="form-label" id="theme-label">
             <strong>{chrome.i18n.getMessage("options_option_theme_label")}</strong>
-          </label>
-          <div className="mb-2">
-            <ButtonGroup>
-              <Button
-                active={theme == null || theme === "system"}
-                type="button"
-                variant={theme == null || theme === "system" ? "secondary" : "outline-secondary"}
-                onClick={() => {
-                  persistSettingMutation.mutate({ key: "theme", value: "system" });
-                }}
-              >
-                {chrome.i18n.getMessage("options_option_theme_system")}
-              </Button>
-              <Button
-                active={theme === "light"}
-                type="button"
-                variant={theme === "light" ? "secondary" : "outline-secondary"}
-                onClick={() => {
-                  persistSettingMutation.mutate({ key: "theme", value: "light" });
-                }}
-              >
-                <i className="fas fa-sun me-1" />
-                {chrome.i18n.getMessage("options_option_theme_light")}
-              </Button>
-              <Button
-                active={theme === "dark"}
-                type="button"
-                variant={theme === "dark" ? "secondary" : "outline-secondary"}
-                onClick={() => {
-                  persistSettingMutation.mutate({ key: "theme", value: "dark" });
-                }}
-              >
-                <i className="fas fa-moon me-1" />
-                {chrome.i18n.getMessage("options_option_theme_dark")}
-              </Button>
-            </ButtonGroup>
           </div>
+          <SegmentedControl
+            aria-labelledby="theme-label"
+            className="mb-2"
+            onChange={(value) => {
+              persistSettingMutation.mutate({ key: "theme", value });
+            }}
+            options={(
+              [
+                { icon: null, value: "system" },
+                { icon: "fa-sun", value: "light" },
+                { icon: "fa-moon", value: "dark" },
+              ] as const
+            ).map(({ icon, value }) => ({
+              label: (
+                <>
+                  {icon != null && <i className={`fas ${icon} me-1`} />}
+                  {chrome.i18n.getMessage(`options_option_theme_${value}`)}
+                </>
+              ),
+              value,
+            }))}
+            value={theme}
+          />
           <div className="form-check form-switch mb-3">
             <input
               className="form-check-input"
@@ -249,8 +237,9 @@ export default function OptionsTab() {
           </div>
         </form>
         <TabRules onSaveSetting={saveSetting} />
+        <ResetTimerOption onSaveSetting={saveSetting} />
         <form>
-          <label className="form-label mt-3" htmlFor="minTabs">
+          <label className="form-label mt-2" htmlFor="minTabs">
             <strong>{chrome.i18n.getMessage("options_option_minTabs_label")}</strong>
           </label>
           <div className="row align-items-center mb-1">
@@ -291,21 +280,8 @@ export default function OptionsTab() {
               </div>
             </div>
           </div>
-          <div className="form-check form-switch mb-1 mt-2">
-            <input
-              className="form-check-input"
-              defaultChecked={settings.get("debounceOnActivated")}
-              id="debounceOnActivated"
-              name="debounceOnActivated"
-              onChange={handleSettingsChange}
-              role="switch"
-              type="checkbox"
-            />
-            <label className="form-check-label" htmlFor="debounceOnActivated">
-              {chrome.i18n.getMessage("options_option_debounceOnActivated_label")}
-            </label>
-          </div>
-          <PauseWhenIdleOption onSaveSetting={saveSetting} />
+          <LastTabOption onSaveSetting={saveSetting} />
+          <PauseWhenOption onSaveSetting={saveSetting} />
         </form>
         <ActiveHours onSaveSetting={saveSetting} />
         <h5 className="mt-3">{chrome.i18n.getMessage("tabCorral_name")}</h5>
@@ -488,43 +464,5 @@ export default function OptionsTab() {
         </Toast>
       </ToastPortal>
     </>
-  );
-}
-
-function PauseWhenIdleOption({
-  onSaveSetting,
-}: {
-  onSaveSetting: <K extends keyof SettingsSchema>(key: K, value: SettingsSchema[K]) => void;
-}) {
-  const pauseWhenIdle = useSetting("pauseWhenIdle");
-  const { data: hasIdlePermission } = useIdlePermissionQuery();
-
-  async function handleChange(event: React.ChangeEvent<HTMLInputElement>) {
-    if (event.target.checked) {
-      // Must be requested synchronously in the event handler. Firefox rejects permission requests
-      // made outside of a user gesture.
-      const granted = await chrome.permissions.request(IDLE_PERMISSIONS);
-      if (granted) onSaveSetting("pauseWhenIdle", true);
-    } else {
-      onSaveSetting("pauseWhenIdle", false);
-      await chrome.permissions.remove(IDLE_PERMISSIONS);
-    }
-  }
-
-  return (
-    <div className="form-check form-switch mb-1">
-      <input
-        checked={pauseWhenIdle && hasIdlePermission === true}
-        className="form-check-input"
-        id="pauseWhenIdle"
-        name="pauseWhenIdle"
-        onChange={handleChange}
-        role="switch"
-        type="checkbox"
-      />
-      <label className="form-check-label" htmlFor="pauseWhenIdle">
-        {chrome.i18n.getMessage("options_option_pauseWhenIdle_label")}
-      </label>
-    </div>
   );
 }

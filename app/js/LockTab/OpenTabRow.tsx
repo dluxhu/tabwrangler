@@ -3,14 +3,13 @@ import { Button, OverlayTrigger, Tooltip } from "react-bootstrap";
 import type { TabCondition, TabRule } from "../tabRules";
 import TabGroupIndicator, { getTabGroupColor } from "./TabGroupIndicator";
 import { type TabRowHandle, animateRowHeight, fadeIn, rotateChevron } from "./rowAnimations";
-import { useContext, useImperativeHandle, useRef } from "react";
+import { useContext, useId, useImperativeHandle, useRef } from "react";
 import TabFavicon from "../TabFavicon";
 import type { TabLockStatus } from "../tabUtil";
 import { UseNowContext } from "./LockTab";
 import cx from "classnames";
 import { inactiveMs } from "../activeHours";
 import settings from "../settings";
-import { shouldFreezeActiveTabTimer } from "../tabUtil";
 import usePauseTimesQuery from "../api/usePauseTimesQuery";
 import useSetting from "../useSetting";
 import { useStorageSyncPersistQuery } from "../storage";
@@ -175,9 +174,7 @@ export default function OpenTabRow({
             isOutsideActiveHours={outsideActiveHours}
             isTabActive={tab.active}
             staleAfterMs={staleAfterMs}
-            timerFrozen={
-              tab.active && isInLastFocusedWindow && shouldFreezeActiveTabTimer(timeRemaining)
-            }
+            timerFrozen={tab.active && isInLastFocusedWindow}
             tabLockStatus={tabLockStatus}
             tabsWillAutoClose={tabsWillAutoClose}
             timeRemaining={timeRemaining}
@@ -339,40 +336,69 @@ function TabLockContent({
   }
 }
 
+function LockReasonTooltip({
+  children,
+  description,
+}: {
+  children: React.ReactNode;
+  description: string;
+}) {
+  const tooltipId = useId();
+  return (
+    <OverlayTrigger
+      delay={0}
+      overlay={<Tooltip id={tooltipId}>{description}</Tooltip>}
+      placement="top"
+      transition={false}
+      trigger={["hover", "focus"]}
+    >
+      <span className="OpenTabRow-lock-reason" tabIndex={0}>
+        {children}
+      </span>
+    </OverlayTrigger>
+  );
+}
+
 function RuleLockedReason({ rule }: { rule: TabRule }) {
   if (rule.when.length > 1) {
     const join = chrome.i18n
       .getMessage(rule.match === "some" ? "options_tabRules_or" : "options_tabRules_and")
       .toLocaleUpperCase();
     return (
-      <abbr title={rule.when.map(describeCondition).join(` ${join} `)}>
+      <LockReasonTooltip description={rule.when.map(describeCondition).join(` ${join} `)}>
         {chrome.i18n.getMessage("tabLock_lockedStatus_autolocked")}
-      </abbr>
+      </LockReasonTooltip>
     );
   }
 
   if (rule.when.length === 0) {
     return (
-      <abbr title={chrome.i18n.getMessage("tabLock_lockedReason_else")}>
+      <LockReasonTooltip description={chrome.i18n.getMessage("tabLock_lockedReason_else")}>
         {chrome.i18n.getMessage("tabLock_lockedStatus_autolocked")}
-      </abbr>
+      </LockReasonTooltip>
     );
   }
 
   const [condition] = rule.when;
   switch (rule.when.length === 1 ? condition.type : null) {
+    case "appWindow":
+      return (
+        <LockReasonTooltip description={chrome.i18n.getMessage("tabLock_lockedReason_appWindow")}>
+          {chrome.i18n.getMessage("tabLock_lockedStatus_autolocked")}
+        </LockReasonTooltip>
+      );
     case "audible":
       return (
-        <abbr title={chrome.i18n.getMessage("tabLock_lockedReason_audible")}>
+        <LockReasonTooltip description={chrome.i18n.getMessage("tabLock_lockedReason_audible")}>
           {chrome.i18n.getMessage("tabLock_lockedStatus_autolocked")}
-        </abbr>
+        </LockReasonTooltip>
       );
     case "groupId":
       if (condition.type === "groupId" && condition.op === "none")
         return (
-          <abbr title={describeCondition(condition)}>
+          <LockReasonTooltip description={describeCondition(condition)}>
             {chrome.i18n.getMessage("tabLock_lockedStatus_autolocked")}
-          </abbr>
+          </LockReasonTooltip>
         );
       return chrome.i18n.getMessage("tabLock_lockedReason_group");
     case "pinned":
@@ -380,20 +406,20 @@ function RuleLockedReason({ rule }: { rule: TabRule }) {
     case "groupTitle":
     case "title":
       return (
-        <abbr title={describeCondition(condition)}>
+        <LockReasonTooltip description={describeCondition(condition)}>
           {chrome.i18n.getMessage("tabLock_lockedStatus_autolocked")}
-        </abbr>
+        </LockReasonTooltip>
       );
     case "url":
       return (
-        <abbr
-          title={chrome.i18n.getMessage(
+        <LockReasonTooltip
+          description={chrome.i18n.getMessage(
             "tabLock_lockedReason_matches",
             condition.type === "url" ? condition.value : "",
           )}
         >
           {chrome.i18n.getMessage("tabLock_lockedStatus_autolocked")}
-        </abbr>
+        </LockReasonTooltip>
       );
     default:
       return chrome.i18n.getMessage("tabLock_lockedStatus_autolocked");
@@ -411,6 +437,8 @@ function describeCondition(condition: TabCondition): string {
       return chrome.i18n.getMessage("options_tabRules_condition_titleIncludes", condition.value);
     case "url":
       return chrome.i18n.getMessage("options_tabRules_condition_urlIncludes", condition.value);
+    case "appWindow":
+      return chrome.i18n.getMessage("options_tabRules_condition_appWindow");
     case "audible":
       return chrome.i18n.getMessage("options_tabRules_condition_audible");
     case "groupId":

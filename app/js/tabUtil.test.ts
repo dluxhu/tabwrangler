@@ -10,7 +10,7 @@ import {
   getURLPositionFilterByWrangleOption,
   makeTabPersistKey,
   resetTabTimesPastTimeout,
-  shouldFreezeActiveTabTimer,
+  wrangleCandidates,
   wrangleTabsAndPersist,
 } from "./tabUtil";
 import {
@@ -18,10 +18,37 @@ import {
   buildTabRulesFromLegacySettings,
   createUrlIncludesRule,
 } from "./tabRules";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import settings, { type LastTabBehaviorOption } from "./settings";
 import { TabTimes } from "./types";
 import { TextEncoder } from "util";
 import { setSavedTabs } from "./actions/localStorageActions";
-import settings from "./settings";
+import { waitFor } from "@testing-library/react";
+
+// Window 7 is an app window.
+vi.mock("./appWindows", () => ({
+  __esModule: true,
+  default: { has: (windowId: number) => windowId === 7 },
+}));
+
+const newTabPageIds = vi.hoisted(() => new Set<number>());
+vi.mock("./newTabPages", () => ({
+  default: {
+    add: (tabId: number) => Promise.resolve(void newTabPageIds.add(tabId)),
+    has: (tab: chrome.tabs.Tab) =>
+      ["about:newtab", "chrome://newtab/"].includes(tab.url ?? "") || newTabPageIds.has(tab.id!),
+  },
+}));
+
+function withAppWindowLockRule(tabRules: TabRulesConfig): TabRulesConfig {
+  return {
+    ...tabRules,
+    rules: [
+      { id: "app", match: "every", when: [{ type: "appWindow" }], then: { action: "lock" } },
+      ...tabRules.rules,
+    ],
+  };
+}
 
 function createTabRules({
   filterAudio = false,
@@ -65,7 +92,7 @@ describe("wrangleTabsAndPersist", () => {
   test("wrangles new tabs", async () => {
     // eslint-disable-next-line @typescript-eslint/ban-ts-comment
     // @ts-ignore:next-line
-    settings.get = jest.fn(() => 5); //maxTabs
+    settings.get = vi.fn(() => 5); //maxTabs
 
     const testTabs = [createTab({ id: 2 }), createTab({ id: 3 }), createTab({ id: 4 })];
     await wrangleTabsAndPersist(testTabs);
@@ -95,7 +122,7 @@ describe("wrangleTabsAndPersist", () => {
   });
 
   test("replaces duplicate tab in the corral if exact URL matches", async () => {
-    settings.get = jest
+    settings.get = vi
       .fn()
       .mockImplementationOnce(() => 100)
       .mockImplementationOnce(() => "exactURLMatch");
@@ -114,7 +141,7 @@ describe("wrangleTabsAndPersist", () => {
   });
 
   test("replaces duplicate tab in the corral if hostname and title match", async () => {
-    settings.get = jest
+    settings.get = vi
       .fn()
       .mockImplementationOnce(() => 100)
       .mockImplementationOnce(() => "hostnameAndTitleMatch");
@@ -137,7 +164,7 @@ describe("wrangleTabsAndPersist", () => {
   });
 
   test("closes tabs without saving them when their stale rule doesn't save", async () => {
-    settings.get = jest
+    settings.get = vi
       .fn()
       .mockImplementationOnce(() => 100)
       .mockImplementationOnce(() => "exactURLMatch");
@@ -153,7 +180,9 @@ describe("wrangleTabsAndPersist", () => {
       createTab({ id: 2, url: searchUrl }),
       createTab({ id: 3, url: "https://www.nytimes.com" }),
     ];
-    const savedTabs = await wrangleTabsAndPersist(tabs, tabRules);
+    const query = vi.spyOn(chrome.tabs, "query").mockResolvedValueOnce(tabs);
+    const { savedTabs } = await wrangleCandidates(tabs, tabRules);
+    query.mockRestore();
 
     expect(savedTabs.map((tab) => tab.id)).toEqual([3]);
     // Both get `closedAt` so undo can find their browser sessions.
@@ -197,29 +226,222 @@ describe("wrangleTabsAndPersist", () => {
     expect(savedTabsSize / testTabs.length).toBeLessThanOrEqual(AVERAGE_TAB_BYTES_SIZE);
   });
 
-  test.failing(
-    "Tab saved size should not be higher than average (using getBytesInUse)",
-    async () => {
-      // respectively: 237, 1050 and 240 bytes as stored, when this test has been added
-      const testTabs = [
-        createTab({ id: 1, url: "https://www.github.com" }),
-        createTab({
-          id: 2,
-          url: "https://httpbin.org/get?a=longargumenttochecksizeofurls_longargumenttochecksizeofurls_longargumenttochecksizeofurls_longargumenttochecksizeofurls_longargumenttochecksizeofurls_longargumenttochecksizeofurls_longargumenttochecksizeofurls_longargumenttochecksizeofurls_longargumenttochecksizeofurls_longargumenttochecksizeofurls_longargumenttochecksizeofurls_longargumenttochecksizeofurls_longargumenttochecksizeofurls_longargumenttochecksizeofurls_longargumenttochecksizeofurls_longargumenttochecksizeofurls_longargumenttochecksizeofurls_longargumenttochecksizeofurls_longargumenttochecksizeofurls_longargumenttochecksizeofurls_longargumenttochecksizeofurls_longargumenttochecksizeofurls_longargumenttochecksizeofurls_longargumenttochecksizeofurls_longargumenttochecksizeofurls_longargumenttochecksizeofurls_longargumenttochecksizeofurls",
-        }),
-        createTab({ id: 3, url: "https://www.wikipedia.org" }),
-      ];
+  test.fails("Tab saved size should not be higher than average (using getBytesInUse)", async () => {
+    // respectively: 237, 1050 and 240 bytes as stored, when this test has been added
+    const testTabs = [
+      createTab({ id: 1, url: "https://www.github.com" }),
+      createTab({
+        id: 2,
+        url: "https://httpbin.org/get?a=longargumenttochecksizeofurls_longargumenttochecksizeofurls_longargumenttochecksizeofurls_longargumenttochecksizeofurls_longargumenttochecksizeofurls_longargumenttochecksizeofurls_longargumenttochecksizeofurls_longargumenttochecksizeofurls_longargumenttochecksizeofurls_longargumenttochecksizeofurls_longargumenttochecksizeofurls_longargumenttochecksizeofurls_longargumenttochecksizeofurls_longargumenttochecksizeofurls_longargumenttochecksizeofurls_longargumenttochecksizeofurls_longargumenttochecksizeofurls_longargumenttochecksizeofurls_longargumenttochecksizeofurls_longargumenttochecksizeofurls_longargumenttochecksizeofurls_longargumenttochecksizeofurls_longargumenttochecksizeofurls_longargumenttochecksizeofurls_longargumenttochecksizeofurls_longargumenttochecksizeofurls_longargumenttochecksizeofurls",
+      }),
+      createTab({ id: 3, url: "https://www.wikipedia.org" }),
+    ];
 
-      await wrangleTabsAndPersist(testTabs);
+    await wrangleTabsAndPersist(testTabs);
 
-      // StorageLocalPersistState has some extra overhead compared to the bare `savedTabs`
-      // but AVERAGE_TAB_BYTES_SIZE should be generous enough to cover that
-      const size = await chrome.storage.local.getBytesInUse();
+    // StorageLocalPersistState has some extra overhead compared to the bare `savedTabs`
+    // but AVERAGE_TAB_BYTES_SIZE should be generous enough to cover that
+    const size = await chrome.storage.local.getBytesInUse();
 
-      expect(size).toBeGreaterThan(0); // fails here because getBytesInUse() returns 0 in nodejs
-      expect(size / testTabs.length).toBeLessThanOrEqual(AVERAGE_TAB_BYTES_SIZE);
+    expect(size).toBeGreaterThan(0); // fails here because getBytesInUse() returns 0 in nodejs
+    expect(size / testTabs.length).toBeLessThanOrEqual(AVERAGE_TAB_BYTES_SIZE);
+  });
+});
+
+describe("wrangleTabsAndPersist last tab of a window", () => {
+  // A small browser: the open tabs and the type of each window. Tab removal finishes later, as in a
+  // real browser.
+  let openTabs: chrome.tabs.Tab[];
+  let originalTabs: typeof chrome.tabs;
+  let originalSettingsGet: typeof settings.get;
+  const windowTypes: { [windowId: number]: string } = { 1: "normal", 2: "popup" };
+
+  function windowTabIds(windowId: number): Array<number | undefined> {
+    return openTabs.filter((tab) => tab.windowId === windowId).map((tab) => tab.id);
+  }
+
+  beforeEach(() => {
+    // Window 1 (normal) holds tabs 1, 2 and 3. Window 2 (popup) holds tab 4.
+    openTabs = [
+      createTab({ id: 1, windowId: 1 }),
+      createTab({ id: 2, windowId: 1 }),
+      createTab({ id: 3, windowId: 1 }),
+      createTab({ id: 4, windowId: 2 }),
+    ];
+    let nextTabId = 100;
+    originalTabs = { ...chrome.tabs };
+    originalSettingsGet = settings.get;
+    chrome.tabs.query = vi.fn(({ windowId, windowType }: chrome.tabs.QueryInfo) =>
+      Promise.resolve(
+        openTabs.filter(
+          (tab) =>
+            (windowId == null || tab.windowId === windowId) &&
+            (windowType == null || windowTypes[tab.windowId] === windowType),
+        ),
+      ),
+    ) as unknown as typeof chrome.tabs.query;
+    chrome.tabs.create = vi.fn(({ windowId }: chrome.tabs.CreateProperties) => {
+      const tab = createTab({ id: nextTabId++, url: "chrome://newtab/", windowId });
+      openTabs.push(tab);
+      return Promise.resolve(tab);
+    }) as unknown as typeof chrome.tabs.create;
+    chrome.tabs.remove = vi.fn(async (tabId: number) => {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      openTabs = openTabs.filter((tab) => tab.id !== tabId);
+    }) as unknown as typeof chrome.tabs.remove;
+    // The tab stays open on another page.
+    chrome.tabs.update = vi.fn((tabId: number) =>
+      Promise.resolve(openTabs.find((tab) => tab.id === tabId)),
+    ) as unknown as typeof chrome.tabs.update;
+  });
+
+  afterEach(() => {
+    Object.assign(chrome.tabs, originalTabs);
+    settings.get = originalSettingsGet;
+    newTabPageIds.clear();
+    vi.restoreAllMocks();
+  });
+
+  function mockSettings(lastTabBehavior: LastTabBehaviorOption) {
+    settings.get = vi.fn((key: keyof typeof settings.cache) => {
+      switch (key) {
+        case "lastTabBehavior":
+          return lastTabBehavior;
+        case "maxTabs":
+          return 100;
+        default:
+          return settings.cache[key];
+      }
+    }) as unknown as typeof settings.get;
+  }
+
+  test.each(["closeWindow", "newTab"] as const)(
+    "serializes overlapping wrangles with %s",
+    async (behavior) => {
+      mockSettings(behavior);
+      const [first, shared, last] = openTabs;
+      const rules = createTabRules();
+      const [automatic, manual] = await Promise.all([
+        wrangleCandidates([first, shared], rules),
+        wrangleCandidates([shared, last], rules),
+      ]);
+      expect(automatic.tabs).toEqual([first, shared]);
+      expect(manual.tabs).toEqual([last]);
+      await waitFor(() => expect(windowTabIds(1)).toEqual(behavior === "newTab" ? [100] : []));
+      expect(chrome.tabs.remove).toHaveBeenCalledTimes(3);
+      expect((await wrangleCandidates([shared], rules)).tabs).toEqual([]);
+      const data = await chrome.storage.local.get("persist:localStorage");
+      expect(data["persist:localStorage"]).toMatchObject({
+        totalTabsWrangled: 3,
+        savedTabs: [last, shared, first],
+      });
     },
   );
+
+  test("closes the last tab of a normal window and opens a New Tab page in the window", async () => {
+    mockSettings("newTab");
+    const tabs = openTabs.filter((tab) => tab.windowId === 1);
+    const savedTabs = await wrangleTabsAndPersist(tabs);
+
+    await waitFor(() => expect(windowTabIds(1)).toEqual([100]));
+    expect(chrome.tabs.create).toHaveBeenCalledWith({ active: false, windowId: 1 });
+    expect(newTabPageIds).toEqual(new Set([100]));
+    expect(chrome.tabs.update).not.toHaveBeenCalled();
+    expect(savedTabs.map((tab) => tab.id)).toEqual([1, 2, 3]);
+  });
+
+  test("keeps the window open when two wrangles run back to back", async () => {
+    mockSettings("newTab");
+    const [tab1, tab2, tab3] = openTabs;
+    await wrangleTabsAndPersist([tab1, tab2]);
+    await wrangleTabsAndPersist([tab3]);
+
+    await waitFor(() => expect(windowTabIds(1)).toEqual([100]));
+  });
+
+  test("keeps windows open while a tab closed before is still asking whether to leave it", async () => {
+    mockSettings("newTab");
+    const [tab1, tab2, tab3] = openTabs;
+    const { remove } = chrome.tabs;
+    chrome.tabs.remove = vi.fn((tabId: number) =>
+      tabId === 1 ? new Promise<void>(() => {}) : remove(tabId),
+    ) as unknown as typeof chrome.tabs.remove;
+    await wrangleTabsAndPersist([tab1]);
+    await wrangleTabsAndPersist([tab2, tab3]);
+
+    await waitFor(() => expect(windowTabIds(1)).toEqual([1, 100]));
+  });
+
+  test("opens no New Tab page when the user chose to stay on a tab closed before", async () => {
+    vi.useFakeTimers();
+    try {
+      mockSettings("newTab");
+      const [tab1, tab2, tab3] = openTabs;
+      const { remove } = chrome.tabs;
+      chrome.tabs.remove = vi.fn((tabId: number) =>
+        tabId === 1 ? new Promise<void>(() => {}) : remove(tabId),
+      ) as unknown as typeof chrome.tabs.remove;
+      await wrangleTabsAndPersist([tab1]);
+      await vi.advanceTimersByTimeAsync(60_000);
+      await wrangleTabsAndPersist([tab2, tab3]);
+      await vi.advanceTimersByTimeAsync(10);
+
+      expect(windowTabIds(1)).toEqual([1]);
+      expect(chrome.tabs.create).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test("keeps windows open when a tab the user stayed on asks again", async () => {
+    vi.useFakeTimers();
+    try {
+      mockSettings("newTab");
+      const [tab1, tab2, tab3] = openTabs;
+      const { remove } = chrome.tabs;
+      chrome.tabs.remove = vi.fn((tabId: number) =>
+        tabId === 1 ? new Promise<void>(() => {}) : remove(tabId),
+      ) as unknown as typeof chrome.tabs.remove;
+      await wrangleTabsAndPersist([tab1]);
+      await vi.advanceTimersByTimeAsync(55_000);
+      await wrangleTabsAndPersist([tab1]);
+      await vi.advanceTimersByTimeAsync(10_000);
+      await wrangleTabsAndPersist([tab2, tab3]);
+      await vi.advanceTimersByTimeAsync(10);
+
+      expect(windowTabIds(1)).toEqual([1, 100]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test("closes the last tab of a popup window", async () => {
+    mockSettings("newTab");
+    await wrangleTabsAndPersist([openTabs[3]]);
+
+    await waitFor(() => expect(windowTabIds(2)).toEqual([]));
+    expect(chrome.tabs.create).not.toHaveBeenCalled();
+    expect(chrome.tabs.update).not.toHaveBeenCalled();
+  });
+
+  test("closes the last tab when opening the New Tab page fails", async () => {
+    mockSettings("newTab");
+    chrome.tabs.create = vi.fn(() =>
+      Promise.reject(new Error("cannot create tab")),
+    ) as unknown as typeof chrome.tabs.create;
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await wrangleTabsAndPersist(openTabs.filter((tab) => tab.windowId === 1));
+
+    await waitFor(() => expect(windowTabIds(1)).toEqual([]));
+  });
+
+  test("closes the window by default", async () => {
+    mockSettings("closeWindow");
+    await wrangleTabsAndPersist(openTabs.filter((tab) => tab.windowId === 1));
+
+    await waitFor(() => expect(windowTabIds(1)).toEqual([]));
+    expect(chrome.tabs.create).not.toHaveBeenCalled();
+  });
 });
 
 describe("filter", () => {
@@ -270,6 +492,15 @@ describe("getTabLockStatus", () => {
     lockedWindowIds: [],
     tabRules: createTabRules(),
   };
+
+  test("locks a tab in an app window with an app window rule", () => {
+    const options = { ...defaultOptions, tabRules: withAppWindowLockRule(createTabRules()) };
+    expect(getTabLockStatus(createTab({ windowId: 7 }), options)).toMatchObject({
+      locked: true,
+      reason: "rule",
+    });
+    expect(getTabLockStatus(createTab({ windowId: 1 }), options)).toEqual({ locked: false });
+  });
 
   test("returns not locked for a normal tab", () => {
     expect(getTabLockStatus(createTab({ groupId: -1 }), defaultOptions)).toEqual({
@@ -424,22 +655,18 @@ describe("getURLPositionFilterByWrangleOption", () => {
   });
 });
 
-describe("shouldFreezeActiveTabTimer", () => {
-  test("returns true when timeRemaining is at or beyond twice the check interval", () => {
-    expect(shouldFreezeActiveTabTimer(10)).toBe(true);
-  });
-
-  test("returns false when timeRemaining is less than twice the check interval", () => {
-    expect(shouldFreezeActiveTabTimer(9)).toBe(false);
-  });
-});
-
 describe("findTabsToCloseCandidates", () => {
   const OLD_TIME = 0; // always older than any real cutOff
 
-  function mockSettings({ minTabs = 2, stayOpen = 60_000 } = {}) {
-    settings.get = jest.fn().mockImplementation((key: string) => {
+  function mockSettings({
+    lastTabBehavior = "closeWindow" as LastTabBehaviorOption,
+    minTabs = 2,
+    stayOpen = 60_000,
+  } = {}) {
+    settings.get = vi.fn().mockImplementation((key: string) => {
       switch (key) {
+        case "lastTabBehavior":
+          return lastTabBehavior;
         case "minTabs":
           return minTabs;
         case "lockedIds":
@@ -452,7 +679,7 @@ describe("findTabsToCloseCandidates", () => {
           return undefined;
       }
     });
-    jest.spyOn(settings, "stayOpen").mockReturnValue(stayOpen);
+    vi.spyOn(settings, "stayOpen").mockReturnValue(stayOpen);
   }
 
   test("returns [] when total tabs does not exceed minTabs", () => {
@@ -580,11 +807,32 @@ describe("findTabsToCloseCandidates", () => {
     );
     expect(result).toHaveLength(0);
   });
+
+  test("skips a stale New Tab page that is the only tab of its window when keeping windows open", () => {
+    const newTab = createTab({ id: 1, url: "chrome://newtab/", windowId: 1 });
+    const otherNewTab = createTab({ id: 2, url: "chrome://newtab/", windowId: 2 });
+    const page = createTab({ id: 3, windowId: 2 });
+    const tabTimes = { "1": OLD_TIME, "2": OLD_TIME, "3": OLD_TIME };
+
+    mockSettings({ lastTabBehavior: "newTab", minTabs: 0 });
+    expect(findTabsToCloseCandidates(tabTimes, [newTab, otherNewTab, page])).toEqual([
+      otherNewTab,
+      page,
+    ]);
+
+    mockSettings({ lastTabBehavior: "closeWindow", minTabs: 0 });
+    expect(findTabsToCloseCandidates(tabTimes, [newTab, otherNewTab, page])).toEqual([
+      newTab,
+      otherNewTab,
+      page,
+    ]);
+  });
 });
 
 describe("findTabsToWrangleNow", () => {
   function makeSettings(overrides: Partial<WrangleNowSettings> = {}): WrangleNowSettings {
     return {
+      lastTabBehavior: "closeWindow",
       lockedIds: [],
       lockedWindowIds: [],
       minTabs: 2,
@@ -633,6 +881,19 @@ describe("findTabsToWrangleNow", () => {
       makeSettings({ minTabs: 1, tabRules }),
     );
     expect(result.map((t) => t.id)).toEqual([2, 3]);
+  });
+
+  test("never closes tabs in app windows locked by an app window rule", () => {
+    const tabs = [
+      createTab({ id: 1, windowId: 7 }),
+      createTab({ id: 2, windowId: 7 }),
+      createTab({ id: 3 }),
+    ];
+    const result = findTabsToWrangleNow({}, tabs, undefined, {
+      ...makeSettings({ minTabs: 0, minTabsStrategy: "allWindows" }),
+      tabRules: withAppWindowLockRule(createTabRules()),
+    });
+    expect(result.map((t) => t.id)).toEqual([3]);
   });
 
   test("returns [] when unlocked tabs do not exceed minTabs", () => {
@@ -692,6 +953,22 @@ describe("findTabsToWrangleNow", () => {
     );
     expect(result.map((t) => t.id)).toEqual([1, 3]);
   });
+  test("skips a New Tab page that is the only tab of its window when keeping windows open", () => {
+    const newTab = createTab({ id: 1, url: "about:newtab", windowId: 1 });
+    const page = createTab({ id: 2, windowId: 2 });
+
+    expect(
+      findTabsToWrangleNow(
+        {},
+        [newTab, page],
+        undefined,
+        makeSettings({ lastTabBehavior: "newTab", minTabs: 0 }),
+      ),
+    ).toEqual([page]);
+    expect(
+      findTabsToWrangleNow({}, [newTab, page], undefined, makeSettings({ minTabs: 0 })),
+    ).toEqual([newTab, page]);
+  });
 });
 
 describe("findTabToFreeze", () => {
@@ -734,7 +1011,11 @@ describe("resetTabTimesPastTimeout", () => {
     tabTimes: TabTimes,
     tabs: chrome.tabs.Tab[],
   ): Promise<TabTimes> {
-    Object.assign(chrome.tabs, { query: () => Promise.resolve(tabs) });
+    // Like the browser: a `windowType` filter leaves out tabs of app window 7.
+    Object.assign(chrome.tabs, {
+      query: ({ windowType }: chrome.tabs.QueryInfo) =>
+        Promise.resolve(windowType == null ? tabs : tabs.filter((tab) => tab.windowId !== 7)),
+    });
     await chrome.storage.local.set({ tabTimes });
     await resetTabTimesPastTimeout(prev, next);
     return (await chrome.storage.local.get<{ tabTimes: TabTimes }>("tabTimes")).tabTimes;
@@ -757,6 +1038,22 @@ describe("resetTabTimesPastTimeout", () => {
     );
     expect(tabTimes["1"]).toBeGreaterThanOrEqual(now);
     expect(tabTimes["2"]).toBe(now - 5 * MINUTE_MS);
+  });
+
+  test("restarts tabs in app windows too, which auto-close also checks", async () => {
+    const now = Date.now();
+    const next: TabRulesConfig = {
+      ...prev,
+      rules: prev.rules.map((rule) =>
+        rule.when.length === 0
+          ? { ...rule, then: { action: "stale", afterSeconds: 600, save: "corral" } }
+          : rule,
+      ),
+    };
+    const tabTimes = await getTabTimesAfterReset(next, { "1": now - 30 * MINUTE_MS }, [
+      createTab({ id: 1, windowId: 7 }),
+    ]);
+    expect(tabTimes["1"]).toBeGreaterThanOrEqual(now);
   });
 
   test("leaves tabs whose timeout did not get shorter", async () => {
